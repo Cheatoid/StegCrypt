@@ -21,8 +21,8 @@ internal static class KeyDerivation
   internal const int AuthenticationKeySize = 32;
 
   private static readonly UTF8Encoding PasswordEncoding = new(
-      encoderShouldEmitUTF8Identifier: false,
-      throwOnInvalidBytes: true);
+    encoderShouldEmitUTF8Identifier: false,
+    throwOnInvalidBytes: true);
 
   /// <summary>
   /// Derives 64 bytes using PBKDF2-HMAC-SHA256 and splits them into
@@ -32,16 +32,16 @@ internal static class KeyDerivation
   /// <param name="salt">A cryptographically random salt.</param>
   /// <returns>Disposable key material.</returns>
   internal static KeyMaterial DeriveKeys(
-      string password,
-      ReadOnlySpan<byte> salt)
+    string password,
+    ReadOnlySpan<byte> salt)
   {
     ArgumentException.ThrowIfNullOrEmpty(password);
 
     if (salt.Length != SaltSize)
     {
-      throw new ArgumentException(
-          $"The salt must be exactly {SaltSize} bytes.",
-          nameof(salt));
+      ThrowHelper.ThrowArgumentException(
+        $"The salt must be exactly {SaltSize} bytes.",
+        nameof(salt));
     }
 
     byte[] passwordBytes = PasswordEncoding.GetBytes(password);
@@ -51,11 +51,11 @@ internal static class KeyDerivation
     {
       // 32 bytes for AES-256 and 32 independent bytes for HMAC-SHA256.
       derived = Rfc2898DeriveBytes.Pbkdf2(
-          passwordBytes,
-          salt,
-          Iterations,
-          HashAlgorithmName.SHA256,
-          EncryptionKeySize + AuthenticationKeySize);
+        passwordBytes,
+        salt,
+        Iterations,
+        HashAlgorithmName.SHA256,
+        EncryptionKeySize + AuthenticationKeySize);
 
       byte[] encryptionKey = derived[..EncryptionKeySize];
       byte[] authenticationKey = derived[EncryptionKeySize..];

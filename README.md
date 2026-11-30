@@ -9,12 +9,15 @@ The image-processing layer is adapter-based. **SkiaSharp is the default backend*
 - .NET 11 SDK (11.0.100 or a newer .NET 11 servicing SDK)
 - Internet access on first restore to download NuGet dependencies
 
+The application performs no network activity at runtime and works completely offline. The only dependencies are image processing and terminal UI libraries; there is no telemetry, update check, or any other internet access. Once built (or after the framework-dependent release archive is extracted), it runs on an air-gapped machine with only the .NET 11 runtime installed.
+
 Dependencies:
 
 - `SkiaSharp` 4.159.0-rc.2.26576.7 (pre-release)
 - `SkiaSharp.NativeAssets.Linux.NoDependencies` 4.159.0-rc.2.26576.7 (pre-release, Linux native runtime)
 - `SixLabors.ImageSharp` 4.1.4 (optional backend)
 - `Terminal.Gui` 2.6.1-develop.24 (pre-release)
+- `System.CommandLine` 3.0.0-rc.3 (pre-release, CLI parsing)
 
 SkiaSharp and Terminal.Gui are pinned to their newest pre-release builds; ImageSharp uses the latest stable release.
 
@@ -25,7 +28,10 @@ SkiaSharp's NuGet package supplies the native runtime dependencies for Windows a
 ```sh
 dotnet restore
 dotnet build StegCrypt.slnx -c Release
+dotnet test StegCrypt.slnx -c Release
 ```
+
+The `StegCrypt.Tests` project contains an xUnit suite covering the crypto service, key derivation, steganography embed/extract (including corrupted-header rejection), image adapters, and the round-trip verifier.
 
 ## Run
 
@@ -61,6 +67,8 @@ Decode to a file:
 dotnet run --project StegCrypt -- decode hidden.png --output recovered.txt
 ```
 
+The CLI is built on `System.CommandLine`. Options accept both `--option value` and `--option=value` forms, `--message`/`-m` and `--output`/`-o` have short aliases, and every command supports `--help` (also available as the `help` subcommand or `-h`/`-?`).
+
 The CLI prompts for the password without displaying its characters. Passwords are intentionally not accepted as command-line arguments, where they could be exposed through shell history or process listings.
 
 For non-interactive use, pipe the password as a single line on stdin when input is redirected. In that mode the app reads the password from stdin instead of prompting, so always supply `--message` or `--message-file` (the interactive `Message:` prompt would consume the same stdin line):
@@ -80,7 +88,7 @@ Every encode operation (CLI and UI) verifies correctness before reporting succes
 
 SkiaSharp is selected by default for both CLI commands and the Terminal.Gui interface.
 
-The ImageSharp backend is compiled out by default. To enable it, build with `-p:EnableImageSharp=true` (for example `dotnet build -c Release -p:EnableImageSharp=true` or `dotnet run --project StegCrypt -p:EnableImageSharp=true -- ...`); the `--backend imagesharp` examples below only work in such a build. Six Labors licensing applies when distributing a Release build with this backend.
+The ImageSharp backend is compiled out by default. To enable it, build with `-p:EnableImageSharp=true` (for example `dotnet build -c Release -p:EnableImageSharp=true` or `dotnet run --project StegCrypt -p:EnableImageSharp=true -- ...`); the `--backend imagesharp` examples below only work in such a build. Six Labors licensing applies to Release builds with this backend; Debug builds do not require a license key and emit only informational warnings.
 
 Select a backend per CLI operation:
 

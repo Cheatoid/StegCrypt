@@ -31,7 +31,7 @@ public sealed class SteganographyService
   /// Creates a steganography service.
   /// SkiaSharp is selected by default. Set <c>STEGCRYPT_IMAGE_BACKEND=imagesharp</c>
 #if IMAGESHARP
-    /// or inject <see cref="ImageSharpImageAdapter"/> to use ImageSharp.
+  /// or inject <see cref="ImageSharpImageAdapter"/> to use ImageSharp.
 #else
   /// to use ImageSharp when the application is built with the ImageSharp backend enabled.
 #endif
@@ -49,9 +49,9 @@ public sealed class SteganographyService
   /// <param name="outputPngPath">Destination PNG path.</param>
   /// <param name="message">Encrypted message to embed.</param>
   public void Embed(
-      string coverImagePath,
-      string outputPngPath,
-      EncryptedMessage message)
+    string coverImagePath,
+    string outputPngPath,
+    EncryptedMessage message)
   {
     ArgumentException.ThrowIfNullOrWhiteSpace(coverImagePath);
     ArgumentException.ThrowIfNullOrWhiteSpace(outputPngPath);
@@ -60,7 +60,7 @@ public sealed class SteganographyService
 
     if (!File.Exists(coverImagePath))
     {
-      throw new FileNotFoundException("The cover image does not exist.", coverImagePath);
+      ThrowHelper.ThrowFileNotFound("The cover image does not exist.", coverImagePath);
     }
 
     string inputPath = Path.GetFullPath(coverImagePath);
@@ -68,20 +68,20 @@ public sealed class SteganographyService
 
     if (string.Equals(inputPath, outputPath, StringComparison.OrdinalIgnoreCase))
     {
-      throw new ArgumentException(
-          "The output PNG must not overwrite the original cover image.",
-          nameof(outputPngPath));
+      ThrowHelper.ThrowArgumentException(
+        "The output PNG must not overwrite the original cover image.",
+        nameof(outputPngPath));
     }
 
     if (!string.Equals(Path.GetExtension(outputPath), ".png", StringComparison.OrdinalIgnoreCase))
     {
-      throw new ArgumentException("The output file must have a .png extension.", nameof(outputPngPath));
+      ThrowHelper.ThrowArgumentException("The output file must have a .png extension.", nameof(outputPngPath));
     }
 
     string? outputDirectory = Path.GetDirectoryName(outputPath);
     if (string.IsNullOrEmpty(outputDirectory) || !Directory.Exists(outputDirectory))
     {
-      throw new DirectoryNotFoundException("The output directory does not exist.");
+      ThrowHelper.ThrowDirectoryNotFound("The output directory does not exist.");
     }
 
     byte[] data = message.DataBytes;
@@ -90,8 +90,8 @@ public sealed class SteganographyService
     byte[] header = new byte[HeaderSize];
     byte[] serialized = new byte[checked(HeaderSize + data.Length)];
     string temporaryPath = Path.Combine(
-        outputDirectory,
-        $".{Path.GetFileNameWithoutExtension(outputPath)}.{Guid.NewGuid():N}.tmp.png");
+      outputDirectory,
+      $".{Path.GetFileNameWithoutExtension(outputPath)}.{Guid.NewGuid():N}.tmp.png");
 
     try
     {
@@ -101,8 +101,8 @@ public sealed class SteganographyService
       message.IVBytes.CopyTo(header, IvOffset);
 
       BinaryPrimitives.WriteUInt64BigEndian(
-          header.AsSpan(LengthOffset, sizeof(ulong)),
-          checked((ulong)data.Length));
+        header.AsSpan(LengthOffset, sizeof(ulong)),
+        checked((ulong)data.Length));
 
       header.CopyTo(serialized, 0);
       data.CopyTo(serialized, HeaderSize);
@@ -114,10 +114,10 @@ public sealed class SteganographyService
       if (requiredBits > capacityBits)
       {
         long availableBytes = capacityBits / 8;
-        throw new InvalidOperationException(
-            $"Insufficient image capacity. Payload requires {serialized.Length:N0} bytes, " +
-            $"but the image can store at most {availableBytes:N0} complete bytes " +
-            $"({image.Width} x {image.Height} pixels, 3 bits per pixel). Use a larger image.");
+        ThrowHelper.ThrowInvalidOperation(
+          $"Insufficient image capacity. Payload requires {serialized.Length:N0} bytes, " +
+          $"but the image can store at most {availableBytes:N0} complete bytes " +
+          $"({image.Width} x {image.Height} pixels, 3 bits per pixel). Use a larger image.");
       }
 
       WriteBits(image, serialized);
@@ -146,7 +146,7 @@ public sealed class SteganographyService
 
     if (!File.Exists(imagePath))
     {
-      throw new FileNotFoundException("The stego image does not exist.", imagePath);
+      ThrowHelper.ThrowFileNotFound("The stego image does not exist.", imagePath);
     }
 
     RgbaImage image = _adapter.Load(imagePath);
@@ -154,7 +154,7 @@ public sealed class SteganographyService
 
     if (capacityBits < (long)HeaderSize * 8)
     {
-      throw new InvalidDataException("The image is too small to contain a StegCrypt header.");
+      ThrowHelper.ThrowInvalidData("The image is too small to contain a StegCrypt header.");
     }
 
     byte[] header = ReadBits(image, startBit: 0, byteCount: HeaderSize);
@@ -164,21 +164,21 @@ public sealed class SteganographyService
     {
       if (!header.AsSpan(0, Magic.Length).SequenceEqual(Magic))
       {
-        throw new InvalidDataException("No StegCrypt payload was found in this image.");
+        ThrowHelper.ThrowInvalidData("No StegCrypt payload was found in this image.");
       }
 
       if (header[4] != FormatVersion)
       {
-        throw new InvalidDataException(
-            $"Unsupported StegCrypt format version: {header[4]}.");
+        ThrowHelper.ThrowInvalidData(
+          $"Unsupported StegCrypt format version: {header[4]}.");
       }
 
       ulong payloadLength = BinaryPrimitives.ReadUInt64BigEndian(
-          header.AsSpan(LengthOffset, sizeof(ulong)));
+        header.AsSpan(LengthOffset, sizeof(ulong)));
 
       if (payloadLength > int.MaxValue)
       {
-        throw new InvalidDataException("The embedded payload is too large to process.");
+        ThrowHelper.ThrowInvalidData("The embedded payload is too large to process.");
       }
 
       int payloadLengthInt = (int)payloadLength;
@@ -187,15 +187,15 @@ public sealed class SteganographyService
       long requiredBits = checked(((long)HeaderSize + payloadLengthInt) * 8);
       if (requiredBits > capacityBits)
       {
-        throw new InvalidDataException(
-            "The image does not contain the number of payload bits declared in its header. " +
-            "The image may be truncated or corrupted.");
+        ThrowHelper.ThrowInvalidData(
+          "The image does not contain the number of payload bits declared in its header. " +
+          "The image may be truncated or corrupted.");
       }
 
       payload = ReadBits(
-          image,
-          startBit: (long)HeaderSize * 8,
-          byteCount: payloadLengthInt);
+        image,
+        startBit: (long)HeaderSize * 8,
+        byteCount: payloadLengthInt);
 
       byte[] salt = header.AsSpan(SaltOffset, KeyDerivation.SaltSize).ToArray();
       byte[] iv = header.AsSpan(IvOffset, CryptoService.AesBlockSizeBytes).ToArray();
@@ -231,96 +231,93 @@ public sealed class SteganographyService
     if (ciphertextLength < CryptoService.AesBlockSizeBytes ||
         ciphertextLength % CryptoService.AesBlockSizeBytes != 0)
     {
-      throw new InvalidDataException("The embedded encrypted payload has an invalid length.");
+      ThrowHelper.ThrowInvalidData("The embedded encrypted payload has an invalid length.");
     }
   }
+
+  // Below this many payload bits the parallel partitioning overhead exceeds the gain.
+  private const long SequentialThresholdBits = 1 << 16;
 
   private static void WriteBits(RgbaImage image, byte[] source)
   {
     byte[] pixels = image.PixelData;
-    long bitIndex = 0;
     long totalBits = checked((long)source.Length * 8);
+    long pixelCount = (totalBits + 2) / 3;
 
-    // Each pixel is [R, G, B, A]. Alpha is deliberately untouched.
-    for (int pixelOffset = 0; bitIndex < totalBits; pixelOffset += 4)
+    if (pixelCount > pixels.Length / 4)
     {
-      WriteChannel(pixels, pixelOffset, source, ref bitIndex, totalBits);
-      WriteChannel(pixels, pixelOffset + 1, source, ref bitIndex, totalBits);
-      WriteChannel(pixels, pixelOffset + 2, source, ref bitIndex, totalBits);
+      ThrowHelper.ThrowInvalidOperation("The image did not have enough RGB channel capacity.");
     }
 
-    if (bitIndex != totalBits)
+    // Channel index c maps to pixel c / 3, channel c % 3 (R=0, G=1, B=2); alpha is untouched.
+    void WritePixel(int pixelIndex)
     {
-      throw new InvalidOperationException("The image did not have enough RGB channel capacity.");
-    }
-  }
+      int offset = pixelIndex * 4;
+      long bitIndex = (long)pixelIndex * 3;
 
-  private static void WriteChannel(
-      byte[] pixels,
-      int channelOffset,
-      byte[] source,
-      ref long bitIndex,
-      long totalBits)
-  {
-    if (bitIndex >= totalBits)
-    {
-      return;
+      for (int channel = 0; channel < 3 && bitIndex < totalBits; channel++, bitIndex++)
+      {
+        int byteIndex = (int)(bitIndex >> 3);
+        int bit = (source[byteIndex] >> (7 - (int)(bitIndex & 7))) & 1;
+        pixels[offset + channel] = (byte)((pixels[offset + channel] & 0xFE) | bit);
+      }
     }
 
-    int byteIndex = (int)(bitIndex >> 3);
-    int bitPosition = 7 - (int)(bitIndex & 7);
-    int bit = (source[byteIndex] >> bitPosition) & 1;
-
-    pixels[channelOffset] = (byte)((pixels[channelOffset] & 0xFE) | bit);
-    bitIndex++;
+    if (totalBits <= SequentialThresholdBits)
+    {
+      for (int i = 0; i < pixelCount; i++)
+      {
+        WritePixel(i);
+      }
+    }
+    else
+    {
+      Parallel.For(0, (int)pixelCount, WritePixel);
+    }
   }
 
   private static byte[] ReadBits(RgbaImage image, long startBit, int byteCount)
   {
     byte[] destination = new byte[byteCount];
     byte[] pixels = image.PixelData;
-    long sourceBitIndex = 0;
-    long destinationBitIndex = 0;
     long totalBits = checked((long)byteCount * 8);
 
-    for (int pixelOffset = 0;
-         pixelOffset < pixels.Length && destinationBitIndex < totalBits;
-         pixelOffset += 4)
-    {
-      ReadChannel(pixels[pixelOffset], destination, startBit,
-          ref sourceBitIndex, ref destinationBitIndex, totalBits);
-      ReadChannel(pixels[pixelOffset + 1], destination, startBit,
-          ref sourceBitIndex, ref destinationBitIndex, totalBits);
-      ReadChannel(pixels[pixelOffset + 2], destination, startBit,
-          ref sourceBitIndex, ref destinationBitIndex, totalBits);
-    }
-
-    if (destinationBitIndex != totalBits)
+    if (startBit + totalBits > (long)pixels.Length / 4 * 3)
     {
       CryptographicOperations.ZeroMemory(destination);
-      throw new InvalidDataException("The image ended before the requested payload could be extracted.");
+      ThrowHelper.ThrowInvalidData("The image ended before the requested payload could be extracted.");
+    }
+
+    // Destination bit j reads channel startBit + j, so each output byte can be
+    // assembled independently from up to 4 pixels without shared writes.
+    void ReadByte(int byteIndex)
+    {
+      long channelBase = startBit + ((long)byteIndex << 3);
+      byte value = 0;
+
+      for (int bit = 0; bit < 8; bit++)
+      {
+        long channelIndex = channelBase + bit;
+        int pixelIndex = (int)(channelIndex / 3);
+        int channel = (int)(channelIndex - pixelIndex * 3L);
+        value |= (byte)((pixels[pixelIndex * 4 + channel] & 1) << (7 - bit));
+      }
+
+      destination[byteIndex] = value;
+    }
+
+    if (totalBits <= SequentialThresholdBits)
+    {
+      for (int i = 0; i < byteCount; i++)
+      {
+        ReadByte(i);
+      }
+    }
+    else
+    {
+      Parallel.For(0, byteCount, ReadByte);
     }
 
     return destination;
-  }
-
-  private static void ReadChannel(
-      byte channel,
-      byte[] destination,
-      long startBit,
-      ref long sourceBitIndex,
-      ref long destinationBitIndex,
-      long totalBits)
-  {
-    long currentSourceBit = sourceBitIndex++;
-    if (currentSourceBit < startBit || destinationBitIndex >= totalBits)
-    {
-      return;
-    }
-
-    int byteIndex = (int)(destinationBitIndex >> 3);
-    int bitPosition = 7 - (int)(destinationBitIndex & 7);
-    destination[byteIndex] |= (byte)((channel & 1) << bitPosition);
-    destinationBitIndex++;
   }
 }

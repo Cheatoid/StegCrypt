@@ -39,9 +39,9 @@ public sealed class RgbaImage
 
     if (pixelData.Length != requiredLength)
     {
-      throw new ArgumentException(
-          $"RGBA buffer length must be exactly {requiredLength:N0} bytes.",
-          nameof(pixelData));
+      ThrowHelper.ThrowArgumentException(
+        $"RGBA buffer length must be exactly {requiredLength:N0} bytes.",
+        nameof(pixelData));
     }
 
     Width = width;
@@ -55,7 +55,7 @@ public sealed class RgbaImage
   {
     if ((uint)y >= (uint)Height)
     {
-      throw new ArgumentOutOfRangeException(nameof(y));
+      ThrowHelper.ThrowArgumentOutOfRange(nameof(y));
     }
 
     return PixelData.AsSpan(checked(y * Stride), Stride);
@@ -66,7 +66,7 @@ public sealed class RgbaImage
   {
     if ((uint)y >= (uint)Height)
     {
-      throw new ArgumentOutOfRangeException(nameof(y));
+      ThrowHelper.ThrowArgumentOutOfRange(nameof(y));
     }
 
     return PixelData.AsSpan(checked(y * Stride), Stride);

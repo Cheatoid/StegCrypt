@@ -1,3 +1,4 @@
+using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text;
 using StegCrypt.Imaging;
@@ -14,32 +15,33 @@ internal static class Program
   /// <summary>Application entry point.</summary>
   public static int Main(string[] args)
   {
+    // Preserve the historical behavior: bare invocation launches the TUI.
+    if (args.Length == 0)
+    {
+      TerminalUi.Run();
+      return 0;
+    }
+
     try
     {
-      if (args.Length == 0 || IsCommand(args[0], "ui"))
+      // Subcommand names are case-insensitive, matching the previous dispatcher.
+      // Option names remain case-sensitive, as they were before.
+      if (args.Length > 0 && args[0].Length > 0 && args[0][0] is not ('-' or '@'))
       {
-        TerminalUi.Run();
-        return 0;
+        args[0] = args[0].ToLowerInvariant();
       }
 
-      if (IsCommand(args[0], "help") || args[0] is "--help" or "-h")
+      RootCommand root = BuildRootCommand();
+      ParseResult result = root.Parse(args);
+
+      // Usage errors exit with code 2; the library's default parse-error
+      // middleware would return 1, so they are reported here instead.
+      if (result.Errors.Count > 0 || result.UnmatchedTokens.Count > 0)
       {
-        PrintHelp();
-        return 0;
+        return ReportParseErrors(root, result);
       }
 
-      if (IsCommand(args[0], "encode"))
-      {
-        return Encode(args);
-      }
-
-      if (IsCommand(args[0], "decode"))
-      {
-        return Decode(args);
-      }
-
-      PrintHelp();
-      return 2;
+      return result.Invoke();
     }
     catch (CryptographicException ex)
     {
@@ -58,40 +60,150 @@ internal static class Program
     }
   }
 
-  private static int Encode(string[] args)
+  private static RootCommand BuildRootCommand()
   {
-    if (args.Length < 3)
+    RootCommand root = new("StegCrypt - encrypted image steganography");
+    root.Description =
+      "Hides encrypted UTF-8 messages in images using RGB least-significant-bit steganography.";
+
+    Command ui = new("ui", "Launch the interactive terminal interface.");
+    ui.SetAction(_ => InvokeSafely(() =>
     {
-      PrintHelp();
-      return 2;
+      TerminalUi.Run();
+      return 0;
+    }));
+    root.Add(ui);
+
+    Command encode = new("encode", "Embed an encrypted message into a PNG image.");
+    Argument<string> coverImage = new("cover-image")
+    {
+      Description = "Path to the source image."
+    };
+    Argument<string> outputImage = new("output-png")
+    {
+      Description = "Destination PNG path."
+    };
+    Option<string?> messageOption = new("--message", "-m")
+    {
+      Description = "Message text to embed."
+    };
+    Option<string?> messageFileOption = new("--message-file")
+    {
+      Description = "Path to a UTF-8 file containing the message."
+    };
+    Option<string?> encodeBackend = BackendOption("--backend");
+
+    encode.Add(coverImage);
+    encode.Add(outputImage);
+    encode.Add(messageOption);
+    encode.Add(messageFileOption);
+    encode.Add(encodeBackend);
+    encode.SetAction(result => InvokeSafely(() => Encode(
+      result, coverImage, outputImage, messageOption, messageFileOption, encodeBackend)));
+    root.Add(encode);
+
+    Command decode = new("decode", "Extract and decrypt a message from a PNG image.");
+    Argument<string> stegoImage = new("stego-image")
+    {
+      Description = "Path to the image containing the payload."
+    };
+    Option<string?> decodeOutput = new("--output", "-o")
+    {
+      Description = "Write the decoded message to this file instead of the console."
+    };
+    Option<string?> decodeBackend = BackendOption("--backend");
+
+    decode.Add(stegoImage);
+    decode.Add(decodeOutput);
+    decode.Add(decodeBackend);
+    decode.SetAction(result => InvokeSafely(() => Decode(result, stegoImage, decodeOutput, decodeBackend)));
+    root.Add(decode);
+
+    Command help = new("help", "Show command-line usage.");
+    help.SetAction(_ => InvokeSafely(() => root.Parse("--help").Invoke()));
+    root.Add(help);
+
+    return root;
+  }
+
+  // ParseResult.Invoke() runs a default exception-handler middleware that would
+  // swallow action exceptions and return 1, bypassing Main's catch blocks.
+  // Wrapping each action preserves the documented exit codes instead.
+  private static int InvokeSafely(Func<int> action)
+  {
+    try
+    {
+      return action();
+    }
+    catch (CryptographicException ex)
+    {
+      Console.Error.WriteLine($"Authentication/decryption failed: {ex.Message}");
+      return 3;
+    }
+    catch (InvalidDataException ex)
+    {
+      Console.Error.WriteLine($"Invalid or corrupted data: {ex.Message}");
+      return 3;
+    }
+    catch (Exception ex)
+    {
+      Console.Error.WriteLine($"Error: {ex.Message}");
+      return 1;
+    }
+  }
+
+  private static int ReportParseErrors(RootCommand root, ParseResult result)
+  {
+    foreach (System.CommandLine.Parsing.ParseError error in result.Errors)
+    {
+      Console.Error.WriteLine(error.Message);
     }
 
-    string coverPath = args[1];
-    string outputPath = args[2];
-    string? message = null;
-    string? messageFile = null;
-    string? backend = null;
-
-    for (int index = 3; index < args.Length; index++)
+    // When unmatched tokens are treated as errors (the default), each one
+    // already produced a ParseError above; only report them separately when
+    // no errors were recorded, to avoid printing every problem twice.
+    if (result.Errors.Count == 0)
     {
-      switch (args[index])
+      foreach (string token in result.UnmatchedTokens)
       {
-        case "--message" when message is null && messageFile is null && index + 1 < args.Length:
-          message = args[++index];
-          break;
-
-        case "--message-file" when message is null && messageFile is null && index + 1 < args.Length:
-          messageFile = args[++index];
-          break;
-
-        case "--backend" when backend is null && index + 1 < args.Length:
-          backend = args[++index];
-          break;
-
-        default:
-          PrintHelp();
-          return 2;
+        Console.Error.WriteLine($"Unrecognized argument or option '{token}'.");
       }
+    }
+
+    // Show the help of the innermost command that was recognized.
+    string commandName = result.CommandResult?.Command.Name ?? root.Name;
+    string[] helpArgs = commandName == root.Name
+      ? ["--help"]
+      : [commandName, "--help"];
+    root.Parse(helpArgs).Invoke();
+
+    return 2;
+  }
+
+  private static Option<string?> BackendOption(string name) => new(name)
+  {
+    Description =
+      "Image backend: skia (default) or imagesharp. " +
+      "Overrides the STEGCRYPT_IMAGE_BACKEND environment variable."
+  };
+
+  private static int Encode(
+    ParseResult result,
+    Argument<string> coverImage,
+    Argument<string> outputImage,
+    Option<string?> messageOption,
+    Option<string?> messageFileOption,
+    Option<string?> backendOption)
+  {
+    string coverPath = result.GetRequiredValue(coverImage);
+    string outputPath = result.GetRequiredValue(outputImage);
+    string? message = result.GetValue(messageOption);
+    string? messageFile = result.GetValue(messageFileOption);
+
+    if (message is not null && messageFile is not null)
+    {
+      Console.Error.WriteLine("Error: --message and --message-file cannot be used together.");
+      return 2;
     }
 
     if (messageFile is not null)
@@ -106,16 +218,16 @@ internal static class Program
 
     if (string.IsNullOrEmpty(message))
     {
-      throw new ArgumentException("The message cannot be empty.");
+      ThrowHelper.ThrowArgumentException("The message cannot be empty.");
     }
 
     string password = PasswordPrompt.ReadPassword("Encryption password: ");
     if (string.IsNullOrEmpty(password))
     {
-      throw new ArgumentException("The password cannot be empty.");
+      ThrowHelper.ThrowArgumentException("The password cannot be empty.");
     }
 
-    IImageAdapter adapter = ImageAdapterFactory.Create(backend);
+    IImageAdapter adapter = ImageAdapterFactory.Create(result.GetValue(backendOption));
     SteganographyService steganography = new(adapter);
 
     using EncryptedMessage encrypted = Crypto.Encrypt(message, password);
@@ -131,47 +243,26 @@ internal static class Program
     return 0;
   }
 
-  private static int Decode(string[] args)
+  private static int Decode(
+    ParseResult result,
+    Argument<string> stegoImage,
+    Option<string?> outputOption,
+    Option<string?> backendOption)
   {
-    if (args.Length < 2)
-    {
-      PrintHelp();
-      return 2;
-    }
-
-    string? outputPath = null;
-    string? backend = null;
-
-    for (int index = 2; index < args.Length; index++)
-    {
-      switch (args[index])
-      {
-        case "--output" when outputPath is null && index + 1 < args.Length:
-          outputPath = args[++index];
-          break;
-
-        case "--backend" when backend is null && index + 1 < args.Length:
-          backend = args[++index];
-          break;
-
-        default:
-          PrintHelp();
-          return 2;
-      }
-    }
-
+    string stegoPath = result.GetRequiredValue(stegoImage);
     string password = PasswordPrompt.ReadPassword("Decryption password: ");
     if (string.IsNullOrEmpty(password))
     {
-      throw new ArgumentException("The password cannot be empty.");
+      ThrowHelper.ThrowArgumentException("The password cannot be empty.");
     }
 
-    IImageAdapter adapter = ImageAdapterFactory.Create(backend);
+    IImageAdapter adapter = ImageAdapterFactory.Create(result.GetValue(backendOption));
     SteganographyService steganography = new(adapter);
 
-    using EncryptedMessage encrypted = steganography.Extract(args[1]);
+    using EncryptedMessage encrypted = steganography.Extract(stegoPath);
     string message = Crypto.Decrypt(encrypted, password);
 
+    string? outputPath = result.GetValue(outputOption);
     if (outputPath is not null)
     {
       File.WriteAllText(outputPath, message, new UTF8Encoding(false, true));
@@ -188,39 +279,5 @@ internal static class Program
 
     Console.WriteLine($"Image backend: {steganography.BackendName}");
     return 0;
-  }
-
-  private static bool IsCommand(string value, string expected) =>
-      string.Equals(value, expected, StringComparison.OrdinalIgnoreCase);
-
-  private static void PrintHelp()
-  {
-    Console.WriteLine(
-        """
-            StegCrypt - encrypted image steganography
-
-            Usage:
-              stegcrypt [ui]
-              stegcrypt encode <cover-image> <output.png>
-                  [--message <text> | --message-file <file>]
-                  [--backend skia|imagesharp]
-              stegcrypt decode <stego-image>
-                  [--output <message-file>]
-                  [--backend skia|imagesharp]
-
-            Examples:
-              stegcrypt encode photograph.png hidden.png --message "Hello from StegCrypt"
-              stegcrypt encode photograph.png hidden.png --message-file message.txt --backend imagesharp
-              stegcrypt decode hidden.png
-              stegcrypt decode hidden.png --output recovered.txt --backend skia
-
-            Image backend:
-              SkiaSharp is the default. Use --backend imagesharp to select ImageSharp.
-              Set STEGCRYPT_IMAGE_BACKEND=imagesharp to change the default for the UI
-              and for commands that do not specify --backend.
-
-            Passwords are entered interactively and are not accepted as command-line arguments.
-            Output is always PNG; JPEG recompression, resizing, or cropping can destroy the payload.
-            """);
   }
 }

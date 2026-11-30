@@ -18,20 +18,20 @@ internal static class RoundTripVerifier
   /// The decoded message does not exactly match the input secret message.
   /// </exception>
   internal static void Verify(
-      SteganographyService steganography,
-      CryptoService crypto,
-      string stegoImagePath,
-      string inputMessage,
-      string password)
+    SteganographyService steganography,
+    CryptoService crypto,
+    string stegoImagePath,
+    string inputMessage,
+    string password)
   {
     using EncryptedMessage extracted = steganography.Extract(stegoImagePath);
     string decoded = crypto.Decrypt(extracted, password);
 
     if (!string.Equals(decoded, inputMessage, StringComparison.Ordinal))
     {
-      throw new InvalidDataException(
-          "Round-trip verification failed: the message decoded from the output image " +
-          "does not match the input secret message.");
+      ThrowHelper.ThrowInvalidData(
+        "Round-trip verification failed: the message decoded from the output image " +
+        "does not match the input secret message.");
     }
   }
 }

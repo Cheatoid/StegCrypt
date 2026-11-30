@@ -56,15 +56,15 @@ internal static class TerminalUi
     Button encodeButton = new() { Text = "Encode message", X = 20, Y = 8, Width = 22 };
 
     encodeTab.Add(
-        coverLabel,
-        coverField,
-        outputPngLabel,
-        outputPngField,
-        messageFileLabel,
-        messageFileField,
-        encodePasswordLabel,
-        encodePasswordField,
-        encodeButton);
+      coverLabel,
+      coverField,
+      outputPngLabel,
+      outputPngField,
+      messageFileLabel,
+      messageFileField,
+      encodePasswordLabel,
+      encodePasswordField,
+      encodeButton);
 
     View decodeTab = new()
     {
@@ -88,13 +88,13 @@ internal static class TerminalUi
     Button decodeButton = new() { Text = "Decode message", X = 20, Y = 6, Width = 22 };
 
     decodeTab.Add(
-        stegoImageLabel,
-        stegoImageField,
-        decodedFileLabel,
-        decodedFileField,
-        decodePasswordLabel,
-        decodePasswordField,
-        decodeButton);
+      stegoImageLabel,
+      stegoImageField,
+      decodedFileLabel,
+      decodedFileField,
+      decodePasswordLabel,
+      decodePasswordField,
+      decodeButton);
 
     tabs.Add(encodeTab);
     tabs.Add(decodeTab);
@@ -115,9 +115,9 @@ internal static class TerminalUi
       string password = encodePasswordField.Text;
 
       if (string.IsNullOrWhiteSpace(coverPath) ||
-              string.IsNullOrWhiteSpace(outputPath) ||
-              string.IsNullOrWhiteSpace(messagePath) ||
-              string.IsNullOrEmpty(password))
+          string.IsNullOrWhiteSpace(outputPath) ||
+          string.IsNullOrWhiteSpace(messagePath) ||
+          string.IsNullOrEmpty(password))
       {
         statusLabel.Text = "Provide cover image, output PNG, message file, and password.";
         return;
@@ -129,17 +129,17 @@ internal static class TerminalUi
       try
       {
         await Task.Run(() =>
-            {
-              string message = File.ReadAllText(
-                      messagePath,
-                      new UTF8Encoding(false, true));
+        {
+          string message = File.ReadAllText(
+            messagePath,
+            new UTF8Encoding(false, true));
 
-              using EncryptedMessage encrypted = crypto.Encrypt(message, password);
-              steganography.Embed(coverPath, outputPath, encrypted);
+          using EncryptedMessage encrypted = crypto.Encrypt(message, password);
+          steganography.Embed(coverPath, outputPath, encrypted);
 
-              // Ensure correctness: the written PNG must decode back to the exact input message.
-              RoundTripVerifier.Verify(steganography, crypto, outputPath, message, password);
-            });
+          // Ensure correctness: the written PNG must decode back to the exact input message.
+          RoundTripVerifier.Verify(steganography, crypto, outputPath, message, password);
+        });
 
         statusLabel.Text = $"Encoded and verified successfully: {Path.GetFullPath(outputPath)}";
         encodePasswordField.Text = string.Empty;
@@ -161,8 +161,8 @@ internal static class TerminalUi
       string password = decodePasswordField.Text;
 
       if (string.IsNullOrWhiteSpace(imagePath) ||
-              string.IsNullOrWhiteSpace(outputPath) ||
-              string.IsNullOrEmpty(password))
+          string.IsNullOrWhiteSpace(outputPath) ||
+          string.IsNullOrEmpty(password))
       {
         statusLabel.Text = "Provide stego image, output text file, and password.";
         return;
@@ -174,15 +174,15 @@ internal static class TerminalUi
       try
       {
         string decoded = await Task.Run(() =>
-            {
-              using EncryptedMessage encrypted = steganography.Extract(imagePath);
-              return crypto.Decrypt(encrypted, password);
-            });
+        {
+          using EncryptedMessage encrypted = steganography.Extract(imagePath);
+          return crypto.Decrypt(encrypted, password);
+        });
 
         await File.WriteAllTextAsync(
-                outputPath,
-                decoded,
-                new UTF8Encoding(false, true));
+          outputPath,
+          decoded,
+          new UTF8Encoding(false, true));
 
         statusLabel.Text = $"Decoded successfully: {Path.GetFullPath(outputPath)}";
         decodePasswordField.Text = string.Empty;

@@ -20,43 +20,43 @@ public sealed class SkiaSharpImageAdapter : IImageAdapter
 
     if (!File.Exists(path))
     {
-      throw new FileNotFoundException("The image file does not exist.", path);
+      ThrowHelper.ThrowFileNotFound("The image file does not exist.", path);
     }
 
     SKImageInfo bounds = SKBitmap.DecodeBounds(path);
     if (bounds.Width <= 0 || bounds.Height <= 0)
     {
-      throw new InvalidDataException(
-          $"SkiaSharp could not read image dimensions from '{path}'. The file may be unsupported or corrupted.");
+      ThrowHelper.ThrowInvalidData(
+        $"SkiaSharp could not read image dimensions from '{path}'. The file may be unsupported or corrupted.");
     }
 
     SKImageInfo decodeInfo = new(
-        bounds.Width,
-        bounds.Height,
-        SKColorType.Rgba8888,
-        SKAlphaType.Unpremul);
+      bounds.Width,
+      bounds.Height,
+      SKColorType.Rgba8888,
+      SKAlphaType.Unpremul);
 
     using SKBitmap bitmap = SKBitmap.Decode(path, decodeInfo)
-        ?? throw new InvalidDataException(
-            $"SkiaSharp could not decode '{path}'. The image may be unsupported or corrupted.");
+                            ?? throw new InvalidDataException(
+                              $"SkiaSharp could not decode '{path}'. The image may be unsupported or corrupted.");
 
     if (bitmap.Width != bounds.Width || bitmap.Height != bounds.Height)
     {
-      throw new InvalidDataException(
-          "The decoded image dimensions differ from the dimensions reported by the image decoder.");
+      ThrowHelper.ThrowInvalidData(
+        "The decoded image dimensions differ from the dimensions reported by the image decoder.");
     }
 
     int stride = checked(bitmap.Width * 4);
     int rowBytes = bitmap.RowBytes;
     if (rowBytes < stride || (long)rowBytes * bitmap.Height > int.MaxValue)
     {
-      throw new InvalidDataException("SkiaSharp returned an unsupported pixel row stride.");
+      ThrowHelper.ThrowInvalidData("SkiaSharp returned an unsupported pixel row stride.");
     }
 
     IntPtr sourcePixels = bitmap.GetPixels();
     if (sourcePixels == IntPtr.Zero)
     {
-      throw new InvalidDataException("SkiaSharp did not allocate image pixel storage.");
+      ThrowHelper.ThrowInvalidData("SkiaSharp did not allocate image pixel storage.");
     }
 
     byte[] pixels = new byte[checked(stride * bitmap.Height)];
@@ -77,23 +77,23 @@ public sealed class SkiaSharpImageAdapter : IImageAdapter
     ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
     SKImageInfo imageInfo = new(
-        image.Width,
-        image.Height,
-        SKColorType.Rgba8888,
-        SKAlphaType.Unpremul);
+      image.Width,
+      image.Height,
+      SKColorType.Rgba8888,
+      SKAlphaType.Unpremul);
 
     using SKBitmap bitmap = new(imageInfo);
     IntPtr destinationPixels = bitmap.GetPixels();
 
     if (destinationPixels == IntPtr.Zero)
     {
-      throw new InvalidOperationException("SkiaSharp could not allocate the output bitmap.");
+      ThrowHelper.ThrowInvalidOperation("SkiaSharp could not allocate the output bitmap.");
     }
 
     int rowBytes = bitmap.RowBytes;
     if (rowBytes < image.Stride || (long)rowBytes * image.Height > int.MaxValue)
     {
-      throw new InvalidOperationException("SkiaSharp returned an unsupported output row stride.");
+      ThrowHelper.ThrowInvalidOperation("SkiaSharp returned an unsupported output row stride.");
     }
 
     for (int y = 0; y < image.Height; y++)
@@ -108,7 +108,7 @@ public sealed class SkiaSharpImageAdapter : IImageAdapter
     using FileStream output = new(path, FileMode.Create, FileAccess.Write, FileShare.None);
     if (!bitmap.Encode(output, SKEncodedImageFormat.Png, quality: 100))
     {
-      throw new IOException("SkiaSharp failed to encode the output image as PNG.");
+      ThrowHelper.ThrowIO("SkiaSharp failed to encode the output image as PNG.");
     }
   }
 }

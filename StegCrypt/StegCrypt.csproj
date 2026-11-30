@@ -1,39 +1,43 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net11.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <LangVersion>preview</LangVersion>
-    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <InvariantGlobalization>false</InvariantGlobalization>
-    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
-    <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
-  </PropertyGroup>
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net11.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <LangVersion>preview</LangVersion>
+        <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+        <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+        <InvariantGlobalization>false</InvariantGlobalization>
+        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+        <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+        <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+        <!--<EnableImageSharp>true</EnableImageSharp>-->
+    </PropertyGroup>
 
-  <!--
+    <!--
     The optional ImageSharp backend requires a Six Labors license for Release
     builds. It is compiled in by default for Debug and can be forced on/off with
     -p:EnableImageSharp=true|false. When disabled, the IMAGESHARP symbol is unset,
     the ImageSharp package is not referenced, and the backend is guarded out with
     #if so the application builds fully in Release mode using SkiaSharp only.
-  -->
-  <PropertyGroup>
-    <EnableImageSharp Condition="'$(EnableImageSharp)' == '' and '$(Configuration)' == 'Release'">false</EnableImageSharp>
-    <EnableImageSharp Condition="'$(EnableImageSharp)' == ''">false</EnableImageSharp>
-    <DefineConstants Condition="'$(EnableImageSharp)' == 'true'">$(DefineConstants);IMAGESHARP</DefineConstants>
-  </PropertyGroup>
+    -->
+    <PropertyGroup>
+        <EnableImageSharp Condition="'$(EnableImageSharp)' == '' and '$(Configuration)' == 'Release'">false</EnableImageSharp>
+        <EnableImageSharp Condition="'$(EnableImageSharp)' == ''">false</EnableImageSharp>
+        <DefineConstants Condition="'$(EnableImageSharp)' == 'true'">$(DefineConstants);IMAGESHARP</DefineConstants>
+    </PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="SkiaSharp" Version="4.159.0-rc.2.26576.7" />
-    <!-- Intentionally unconditional: the package only ships runtimes/linux-* assets,
-         so NuGet selects nothing from it on Windows/macOS. Gating it with a
-         RuntimeIdentifier condition risks dropping it at restore time when no RID
-         is set (e.g. framework-dependent builds) and breaking Linux deploys. -->
-    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0-rc.2.26576.7" />
-    <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" Condition="'$(EnableImageSharp)' == 'true'" />
-    <PackageReference Include="Terminal.Gui" Version="2.6.1-develop.24" />
-  </ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="StegCrypt.Tests" />
+        <PackageReference Include="SkiaSharp" Version="4.159.0-rc.2.26576.7" />
+        <!-- Intentionally unconditional: the package only ships runtimes/linux-* assets,
+             so NuGet selects nothing from it on Windows/macOS. Gating it with a
+             RuntimeIdentifier condition risks dropping it at restore time when no RID
+             is set (e.g. framework-dependent builds) and breaking Linux deploys. -->
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0-rc.2.26576.7" />
+        <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" Condition="'$(EnableImageSharp)' == 'true'" />
+        <PackageReference Include="System.CommandLine" Version="3.0.0-rc.3.26522.148" />
+        <PackageReference Include="Terminal.Gui" Version="2.6.1-develop.24" />
+    </ItemGroup>
 </Project>

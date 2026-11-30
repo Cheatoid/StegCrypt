@@ -1,6 +1,6 @@
 #if IMAGESHARP
-using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace StegCrypt.Imaging;
 
@@ -10,74 +10,85 @@ namespace StegCrypt.Imaging;
 /// </summary>
 public sealed class ImageSharpImageAdapter : IImageAdapter
 {
-    /// <inheritdoc />
-    public string Name => "ImageSharp";
+  /// <inheritdoc />
+  public string Name => "ImageSharp";
 
-    /// <inheritdoc />
-    public RgbaImage Load(string path)
+  /// <inheritdoc />
+  public RgbaImage Load(string path)
+  {
+    ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+    if (!File.Exists(path))
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+      ThrowHelper.ThrowFileNotFound("The image file does not exist.", path);
+    }
 
-        if (!File.Exists(path))
+    Image<Rgba32> loaded;
+    try
+    {
+      loaded = Image.Load<Rgba32>(path);
+    }
+    catch (Exception ex) when (ex is not OutOfMemoryException)
+    {
+      throw ThrowHelper.InvalidData(
+        $"ImageSharp could not decode '{path}'. The image may be unsupported or corrupted.", ex);
+    }
+
+    using Image<Rgba32> image = loaded;
+
+    int stride = checked(image.Width * 4);
+    byte[] pixels = new byte[checked(stride * image.Height)];
+
+    image.ProcessPixelRows(accessor =>
+    {
+      for (int y = 0; y < accessor.Height; y++)
+      {
+        Span<Rgba32> sourceRow = accessor.GetRowSpan(y);
+        Span<byte> destinationRow = pixels.AsSpan(checked(y * stride), stride);
+
+        for (int x = 0; x < sourceRow.Length; x++)
         {
-            throw new FileNotFoundException("The image file does not exist.", path);
+          Rgba32 pixel = sourceRow[x];
+          int offset = x * 4;
+          destinationRow[offset] = pixel.R;
+          destinationRow[offset + 1] = pixel.G;
+          destinationRow[offset + 2] = pixel.B;
+          destinationRow[offset + 3] = pixel.A;
         }
+      }
+    });
 
-        using Image<Rgba32> image = Image.Load<Rgba32>(path);
+    return new RgbaImage(image.Width, image.Height, pixels);
+  }
 
-        int stride = checked(image.Width * 4);
-        byte[] pixels = new byte[checked(stride * image.Height)];
+  /// <inheritdoc />
+  public void SavePng(RgbaImage image, string path)
+  {
+    ArgumentNullException.ThrowIfNull(image);
+    ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        image.ProcessPixelRows(accessor =>
-        {
-            for (int y = 0; y < accessor.Height; y++)
-            {
-                Span<Rgba32> sourceRow = accessor.GetRowSpan(y);
-                Span<byte> destinationRow = pixels.AsSpan(checked(y * stride), stride);
+    using Image<Rgba32> output = new(image.Width, image.Height);
 
-                for (int x = 0; x < sourceRow.Length; x++)
-                {
-                    Rgba32 pixel = sourceRow[x];
-                    int offset = x * 4;
-                    destinationRow[offset] = pixel.R;
-                    destinationRow[offset + 1] = pixel.G;
-                    destinationRow[offset + 2] = pixel.B;
-                    destinationRow[offset + 3] = pixel.A;
-                }
-            }
-        });
-
-        return new RgbaImage(image.Width, image.Height, pixels);
-    }
-
-    /// <inheritdoc />
-    public void SavePng(RgbaImage image, string path)
+    output.ProcessPixelRows(accessor =>
     {
-        ArgumentNullException.ThrowIfNull(image);
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+      for (int y = 0; y < accessor.Height; y++)
+      {
+        Span<Rgba32> destinationRow = accessor.GetRowSpan(y);
+        ReadOnlySpan<byte> sourceRow = image.GetReadOnlyRowSpan(y);
 
-        using Image<Rgba32> output = new(image.Width, image.Height);
-
-        output.ProcessPixelRows(accessor =>
+        for (int x = 0; x < destinationRow.Length; x++)
         {
-            for (int y = 0; y < accessor.Height; y++)
-            {
-                Span<Rgba32> destinationRow = accessor.GetRowSpan(y);
-                ReadOnlySpan<byte> sourceRow = image.GetReadOnlyRowSpan(y);
+          int offset = x * 4;
+          destinationRow[x] = new Rgba32(
+                  sourceRow[offset],
+                  sourceRow[offset + 1],
+                  sourceRow[offset + 2],
+                  sourceRow[offset + 3]);
+        }
+      }
+    });
 
-                for (int x = 0; x < destinationRow.Length; x++)
-                {
-                    int offset = x * 4;
-                    destinationRow[x] = new Rgba32(
-                        sourceRow[offset],
-                        sourceRow[offset + 1],
-                        sourceRow[offset + 2],
-                        sourceRow[offset + 3]);
-                }
-            }
-        });
-
-        output.SaveAsPng(path);
-    }
+    output.SaveAsPng(path);
+  }
 }
 #endif

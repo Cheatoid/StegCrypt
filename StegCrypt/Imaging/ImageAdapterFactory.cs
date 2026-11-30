@@ -18,8 +18,8 @@ public static class ImageAdapterFactory
   public static IImageAdapter Create(string? backend = null)
   {
     string? selected = string.IsNullOrWhiteSpace(backend)
-        ? Environment.GetEnvironmentVariable(BackendEnvironmentVariable)
-        : backend;
+      ? Environment.GetEnvironmentVariable(BackendEnvironmentVariable)
+      : backend;
 
     if (string.IsNullOrWhiteSpace(selected))
     {
@@ -30,16 +30,16 @@ public static class ImageAdapterFactory
     {
       "skia" or "skiasharp" => new SkiaSharpImageAdapter(),
 #if IMAGESHARP
-            "image" or "imagesharp" => new ImageSharpImageAdapter(),
+      "image" or "imagesharp" => new ImageSharpImageAdapter(),
 #else
       "image" or "imagesharp" => throw new ArgumentException(
-          "The ImageSharp backend is not included in this build. " +
-          "Rebuild with -p:EnableImageSharp=true (requires a Six Labors license for Release).",
-          nameof(backend)),
+        "The ImageSharp backend is not included in this build. " +
+        "Rebuild with -p:EnableImageSharp=true (requires a Six Labors license for Release).",
+        nameof(backend)),
 #endif
       _ => throw new ArgumentException(
-          $"Unknown image backend '{selected}'. Use 'skia' or 'imagesharp'.",
-          nameof(backend))
+        $"Unknown image backend '{selected}'. Use 'skia' or 'imagesharp'.",
+        nameof(backend))
     };
   }
 }

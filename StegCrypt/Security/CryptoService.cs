@@ -17,11 +17,11 @@ public sealed class CryptoService
   public const int AuthenticationTagSize = 32;
 
   private static readonly byte[] MacContext =
-      Encoding.ASCII.GetBytes("StegCrypt|format-v2|encrypt-then-mac");
+    Encoding.ASCII.GetBytes("StegCrypt|format-v2|encrypt-then-mac");
 
   private static readonly UTF8Encoding StrictUtf8 = new(
-      encoderShouldEmitUTF8Identifier: false,
-      throwOnInvalidBytes: true);
+    encoderShouldEmitUTF8Identifier: false,
+    throwOnInvalidBytes: true);
 
   /// <summary>Gets the configured maximum decompressed message size.</summary>
   public int MaximumDecompressedBytes { get; }
@@ -37,12 +37,12 @@ public sealed class CryptoService
   /// Maximum decompressed plaintext size. Defaults to 64 MiB.
   /// </param>
   public CryptoService(
-      CompressionLevel compressionLevel = CompressionLevel.Optimal,
-      int maximumDecompressedBytes = 64 * 1024 * 1024)
+    CompressionLevel compressionLevel = CompressionLevel.Optimal,
+    int maximumDecompressedBytes = 64 * 1024 * 1024)
   {
     if (maximumDecompressedBytes <= 0)
     {
-      throw new ArgumentOutOfRangeException(nameof(maximumDecompressedBytes));
+      ThrowHelper.ThrowArgumentOutOfRange(nameof(maximumDecompressedBytes));
     }
 
     Compression = compressionLevel;
@@ -85,10 +85,10 @@ public sealed class CryptoService
 
       using ICryptoTransform encryptor = aes.CreateEncryptor();
       ciphertext = encryptor.TransformFinalBlock(
-          compressed, 0, compressed.Length);
+        compressed, 0, compressed.Length);
 
       tag = ComputeAuthenticationTag(
-          keys.AuthenticationKey, salt, iv, ciphertext);
+        keys.AuthenticationKey, salt, iv, ciphertext);
 
       combined = new byte[checked(ciphertext.Length + tag.Length)];
       Buffer.BlockCopy(ciphertext, 0, combined, 0, ciphertext.Length);
@@ -135,27 +135,27 @@ public sealed class CryptoService
 
     if (salt.Length != KeyDerivation.SaltSize)
     {
-      throw new InvalidDataException("Invalid salt length.");
+      ThrowHelper.ThrowInvalidData("Invalid salt length.");
     }
 
     if (iv.Length != AesBlockSizeBytes)
     {
-      throw new InvalidDataException("Invalid AES IV length.");
+      ThrowHelper.ThrowInvalidData("Invalid AES IV length.");
     }
 
     int ciphertextLength = data.Length - AuthenticationTagSize;
     if (ciphertextLength < AesBlockSizeBytes ||
         ciphertextLength % AesBlockSizeBytes != 0)
     {
-      throw new InvalidDataException("Invalid ciphertext length.");
+      ThrowHelper.ThrowInvalidData("Invalid ciphertext length.");
     }
 
     using KeyMaterial keys = KeyDerivation.DeriveKeys(password, salt);
     byte[] expectedTag = ComputeAuthenticationTag(
-        keys.AuthenticationKey,
-        salt,
-        iv,
-        data.AsSpan(0, ciphertextLength));
+      keys.AuthenticationKey,
+      salt,
+      iv,
+      data.AsSpan(0, ciphertextLength));
 
     byte[]? compressed = null;
     byte[]? plaintext = null;
@@ -163,13 +163,13 @@ public sealed class CryptoService
     try
     {
       ReadOnlySpan<byte> suppliedTag =
-          data.AsSpan(ciphertextLength, AuthenticationTagSize);
+        data.AsSpan(ciphertextLength, AuthenticationTagSize);
 
       // Verify integrity before CBC decryption to avoid a padding oracle.
       if (!CryptographicOperations.FixedTimeEquals(expectedTag, suppliedTag))
       {
-        throw new CryptographicException(
-            "Authentication failed. The password is incorrect or the image payload was modified.");
+        ThrowHelper.ThrowCryptographic(
+          "Authentication failed. The password is incorrect or the image payload was modified.");
       }
 
       using Aes aes = Aes.Create();
@@ -184,12 +184,12 @@ public sealed class CryptoService
       {
         using ICryptoTransform decryptor = aes.CreateDecryptor();
         compressed = decryptor.TransformFinalBlock(
-            data, 0, ciphertextLength);
+          data, 0, ciphertextLength);
       }
       catch (CryptographicException ex)
       {
-        throw new InvalidDataException(
-            "The authenticated ciphertext could not be decrypted.", ex);
+        throw ThrowHelper.InvalidData(
+          "The authenticated ciphertext could not be decrypted.", ex);
       }
 
       plaintext = Decompress(compressed);
@@ -200,8 +200,8 @@ public sealed class CryptoService
       }
       catch (DecoderFallbackException ex)
       {
-        throw new InvalidDataException(
-            "The decrypted message is not valid UTF-8.", ex);
+        throw ThrowHelper.InvalidData(
+          "The decrypted message is not valid UTF-8.", ex);
       }
     }
     finally
@@ -216,7 +216,7 @@ public sealed class CryptoService
   {
     using MemoryStream output = new();
     using (DeflateStream deflate = new(
-        output, Compression, leaveOpen: true))
+             output, Compression, leaveOpen: true))
     {
       deflate.Write(input, 0, input.Length);
     }
@@ -243,8 +243,8 @@ public sealed class CryptoService
 
         if (output.Length > MaximumDecompressedBytes - (long)read)
         {
-          throw new InvalidDataException(
-              $"The decompressed message exceeds the configured limit of {MaximumDecompressedBytes:N0} bytes.");
+          ThrowHelper.ThrowInvalidData(
+            $"The decompressed message exceeds the configured limit of {MaximumDecompressedBytes:N0} bytes.");
         }
 
         output.Write(buffer, 0, read);
@@ -259,13 +259,13 @@ public sealed class CryptoService
   }
 
   private static byte[] ComputeAuthenticationTag(
-      byte[] authenticationKey,
-      ReadOnlySpan<byte> salt,
-      ReadOnlySpan<byte> iv,
-      ReadOnlySpan<byte> ciphertext)
+    byte[] authenticationKey,
+    ReadOnlySpan<byte> salt,
+    ReadOnlySpan<byte> iv,
+    ReadOnlySpan<byte> ciphertext)
   {
     using IncrementalHash hmac = IncrementalHash.CreateHMAC(
-        HashAlgorithmName.SHA256, authenticationKey);
+      HashAlgorithmName.SHA256, authenticationKey);
 
     hmac.AppendData(MacContext);
     hmac.AppendData(salt);

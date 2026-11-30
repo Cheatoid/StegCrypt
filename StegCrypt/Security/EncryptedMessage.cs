@@ -47,9 +47,32 @@ public sealed class EncryptedMessage : IDisposable
   }
 
   // Internal access is used only by the two services in this assembly.
-  internal byte[] SaltBytes { get { ThrowIfDisposed(); return _salt; } }
-  internal byte[] IVBytes { get { ThrowIfDisposed(); return _iv; } }
-  internal byte[] DataBytes { get { ThrowIfDisposed(); return _data; } }
+  internal byte[] SaltBytes
+  {
+    get
+    {
+      ThrowIfDisposed();
+      return _salt;
+    }
+  }
+
+  internal byte[] IVBytes
+  {
+    get
+    {
+      ThrowIfDisposed();
+      return _iv;
+    }
+  }
+
+  internal byte[] DataBytes
+  {
+    get
+    {
+      ThrowIfDisposed();
+      return _data;
+    }
+  }
 
   internal EncryptedMessage(byte[] salt, byte[] iv, byte[] data)
   {
