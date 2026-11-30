@@ -40,6 +40,19 @@ jobs:
           --self-contained false
           -o publish/net11
 
+      - name: Trim release payload
+        run: |
+          # Native .pdb symbol files from NuGet packages are ~300 MB; not needed at runtime.
+          find publish/net11 -name '*.pdb' -delete
+          # Keep only mainstream desktop RIDs; drop x86, musl variants without arm64,
+          # bionic, riscv64, loongarch64 and mac-catalyst assets.
+          cd publish/net11/runtimes
+          rm -rf win-x86 maccatalyst-arm64 maccatalyst-x64 \
+            linux-arm linux-bionic-arm64 linux-bionic-x64 \
+            linux-loongarch64 linux-riscv64 \
+            linux-musl-arm linux-musl-loongarch64 linux-musl-riscv64
+          cd ../../..
+
       - name: Package release archive
         shell: pwsh
         run: |
