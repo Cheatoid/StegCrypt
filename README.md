@@ -6,20 +6,20 @@ The image-processing layer is adapter-based. **SkiaSharp is the default backend*
 
 ## Requirements
 
-- .NET 11 SDK (11.0.100 or a newer .NET 11 servicing SDK)
+- .NET 11 SDK (pinned to 11.0.101 in `global.json`, rolling forward to the latest installed minor)
 - Internet access on first restore to download NuGet dependencies
 
 The application performs no network activity at runtime and works completely offline. The only dependencies are image processing and terminal UI libraries; there is no telemetry, update check, or any other internet access. Once built (or after the framework-dependent release archive is extracted), it runs on an air-gapped machine with only the .NET 11 runtime installed.
 
 Dependencies:
 
-- `SkiaSharp` 4.159.0-rc.2.26576.7 (pre-release)
-- `SkiaSharp.NativeAssets.Linux.NoDependencies` 4.159.0-rc.2.26576.7 (pre-release, Linux native runtime)
+- `SkiaSharp` 4.159.0
+- `SkiaSharp.NativeAssets.Linux.NoDependencies` 4.159.0 (Linux native runtime)
 - `SixLabors.ImageSharp` 4.1.4 (optional backend)
-- `Terminal.Gui` 2.6.1-develop.24 (pre-release)
-- `System.CommandLine` 3.0.0-rc.3 (pre-release, CLI parsing)
+- `Terminal.Gui` 2.6.1-develop.39 (pre-release)
+- `System.CommandLine` 3.0.1
 
-SkiaSharp and Terminal.Gui are pinned to their newest pre-release builds; ImageSharp uses the latest stable release.
+SkiaSharp, ImageSharp, and System.CommandLine track their latest stable releases; Terminal.Gui is pinned to its newest pre-release build.
 
 SkiaSharp's NuGet package supplies the native runtime dependencies for Windows and macOS; this project adds the Linux no-dependencies runtime package explicitly. That Linux variant avoids a Fontconfig dependency, which is not needed by this bitmap-only application. The package reference is intentionally unconditional: it only contains `runtimes/linux-*` assets, so NuGet selects nothing from it on Windows and macOS, and a `RuntimeIdentifier` condition could silently drop it in framework-dependent builds. See the [SkiaSharp package deployment guidance](https://github.com/mono/SkiaSharp/blob/main/documentation/dev/packages.md).
 
