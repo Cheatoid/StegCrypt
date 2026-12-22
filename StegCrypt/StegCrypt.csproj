@@ -15,6 +15,11 @@
         <!--<EnableImageSharp>true</EnableImageSharp>-->
     </PropertyGroup>
 
+    <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+        <DebugType>none</DebugType>
+        <DebugSymbols>false</DebugSymbols>
+    </PropertyGroup>
+
     <!--
     The optional ImageSharp backend requires a Six Labors license for Release
     builds. It is compiled in by default for Debug and can be forced on/off with
@@ -30,14 +35,14 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="StegCrypt.Tests" />
-        <PackageReference Include="SkiaSharp" Version="4.159.0-rc.2.26576.7" />
+        <PackageReference Include="SkiaSharp" Version="4.159.0" />
         <!-- Intentionally unconditional: the package only ships runtimes/linux-* assets,
              so NuGet selects nothing from it on Windows/macOS. Gating it with a
              RuntimeIdentifier condition risks dropping it at restore time when no RID
              is set (e.g. framework-dependent builds) and breaking Linux deploys. -->
-        <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0-rc.2.26576.7" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
         <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" Condition="'$(EnableImageSharp)' == 'true'" />
-        <PackageReference Include="System.CommandLine" Version="3.0.0-rc.3.26522.148" />
-        <PackageReference Include="Terminal.Gui" Version="2.6.1-develop.24" />
+        <PackageReference Include="System.CommandLine" Version="3.0.1" />
+        <PackageReference Include="Terminal.Gui" Version="2.6.1-develop.39" />
     </ItemGroup>
 </Project>

@@ -1,4 +1,4 @@
 <Solution>
-  <Project Path="StegCrypt/StegCrypt.csproj" />
   <Project Path="StegCrypt.Tests/StegCrypt.Tests.csproj" />
+  <Project Path="StegCrypt/StegCrypt.csproj" />
 </Solution>
